@@ -1,0 +1,33 @@
+node_modules/
+dist/
+.vite/
+.DS_Store
+
+# Secrets / local configuration
+.env
+.env.*
+!.env.example
+
+# MediaThing local credentials / defensive key ignores
+.mediathing/
+credentials/
+auth-state/
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+
+# Patch delivery artifacts live locally but are not repository history.
+# The durable history belongs in ROADMAP.md + SPRINTS.md.
+README-PATCH.txt
+MANIFEST.json
+ROADMAP-UPDATE-*.md
+
+# Logs
+*.log
+npm-debug.log*
+
+# Local editor files
+.vscode/
+.idea/

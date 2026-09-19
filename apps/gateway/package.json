@@ -1,0 +1,28 @@
+{
+  "name": "@mediathing/gateway",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "plex:check": "tsx src/checkPlex.ts",
+    "tv:discover": "tsx src/discoverGoogleTv.ts",
+    "tv:pair": "tsx src/pairGoogleTv.ts",
+    "tv:key": "tsx src/sendGoogleTvKey.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test ../../packages/source-plex/src/*.test.ts ../../packages/device-google-tv/src/*.test.ts"
+  },
+  "dependencies": {
+    "@mediathing/contracts": "0.1.0",
+    "@mediathing/core": "0.1.0",
+    "@mediathing/device-google-tv": "0.2.0",
+    "@mediathing/source-plex": "0.1.0",
+    "dotenv": "^16.4.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "@mediathing/source-plex",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@mediathing/contracts": "0.1.0",
+    "@mediathing/core": "0.1.0"
+  },
+  "exports": { ".": "./src/index.ts" }
+}

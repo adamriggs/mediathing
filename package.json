@@ -1,0 +1,23 @@
+{
+  "name": "mediathing",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n gateway,ui -c auto \"npm run dev -w @mediathing/gateway\" \"npm run dev -w @mediathing/ui\"",
+    "build": "npm run build -w @mediathing/ui && npm run typecheck -w @mediathing/gateway",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "repo:safety": "bash scripts/repo-safety-check.sh"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.7.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
