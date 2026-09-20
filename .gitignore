@@ -31,3 +31,7 @@ npm-debug.log*
 # Local editor files
 .vscode/
 .idea/
+local/
+*.tsbuildinfo
+apps/ui/vite.config.js
+apps/ui/vite.config.d.ts
