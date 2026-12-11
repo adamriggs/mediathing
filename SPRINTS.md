@@ -159,3 +159,90 @@ state, no unsupported seek API. The second action sends one ordinary OK and
 opens the remote panel. Confirmation is scoped to the selected item and TV,
 cleared on selection/target changes, errors and close. Direct start remains
 separate. Plex Back history is unchanged.
+
+## 0.5 — First physical Car Thing test
+
+0.4.2 acceptance: all 13 tests, UI build, gateway typecheck and repository
+safety passed. User verified the two-step playback workflow; Plex navigation
+history still accumulates. Merged to main at 9ed7f7f.
+
+Nocturne 4.1.4 on Car Thing: USB SSH reverse forwarding to the MacBook's
+loopback Vite server and local Chromium CDP navigation enabled MediaThing
+without replacing Nocturne or modifying kiosk startup. User confirmed the
+same functionality as desktop, except the wheel obstructed touches near the
+right edge (notably Back and Change TV).
+
+## 0.5.1 — Wheel-safe touch layout (candidate)
+
+Reserve the rightmost 12% of the UI width (96px at 800px) for physical wheel
+clearance, including overlays and the dock. Enlarge header and close controls
+to 44px. Apply consistently to the desktop preview and Car Thing. CSS only;
+no protocol, gateway, dependency or device configuration changes. Final
+clearance and touch usability require confirmation on the physical device.
+
+## 0.5.2 — Physical wheel and buttons (candidate)
+
+0.5.1 physical acceptance: controls can now be touched comfortably; user
+finds margin generous but prefers to defer further layout tuning.
+Nocturne 4.1.4 CDP input probe verified horizontal wheel detents of ±120,
+Enter for dial press, Escape for Back, Digit1–4 for presets, KeyM for Settings.
+The input adapter reuses existing UI button handlers: wheel focuses media or
+modal buttons, dial selects focused items; in Remote it sends Left/Right and
+OK. Back dismisses the topmost modal or sends TV Back in Remote. Presets 1–3
+open Home, Remote, target picker; preset 4 reserved; M opens Settings.
+Modal actions do not leak to the TV, repeated keydown is suppressed, and
+in-flight remote commands are not queued/replayed. First input wakes simulated
+sleep; a short wheel wake guard prevents stray detents. Physical backlight
+control, long presses, full hardware deployment and Plex history remain open.
+Standalone adapter strict typecheck and Chromium DOM fixture passed; full
+workspace build and actual physical controls require acceptance.
+
+## 0.5.3 — Hardware interaction and live Continue Watching (candidate)
+
+0.5.2 hardware feedback: controls work, but fast wheel movement and Home
+can lag, global shortcuts were blocked by dialogs, and the first OK could
+only establish focus. Continue Watching did not reflect playback changes.
+
+The candidate restores focus on modal entry and when a temporarily disabled
+primary action becomes available. Presets and Settings switch the visible
+screen/dialog through shared handlers; item dispatch blocks switching until
+it settles. A synchronous command guard prevents duplicate item dispatch.
+Idle activity is now a timestamp, not a React state update for every detent.
+Artwork loading is lazy with async decoding. Home refreshes immediately on
+entry and every 30 seconds while unobscured/awake, with no overlapping
+refreshes and the old keyed cards retained during requests or failures.
+Plex controls its own server-side progress update timing. Existing wheel
+clearance, Back semantics and deliberate TV-command drop policy are retained.
+Standalone adapter strict typecheck, Chromium DOM fixture and TS syntax checks
+passed. Full workspace build and physical acceptance remain pending.
+
+## 0.5.4 — Native display sleep (candidate)
+
+0.5.3 hardware interaction accepted as sufficient by the user. Physical Car
+Thing is running MediaThing through the existing USB SSH reverse tunnel;
+Nocturne's original kiosk installation remains unchanged. Native display RPC
+probe returned sleeping false → true → false, with auto brightness retained.
+Actual backlight darkness and wake-on-input remain to be verified physically.
+
+Use the Nocturne display get/sleep/wake RPCs only at the verified Car Thing
+origin (127.0.0.1:15173), otherwise use software sleep. Retain 0/5/10/20-minute
+idle settings; add Sleep now and a 900 ms settings-button hold. Consume the
+wake action before resuming controls. Serialize native transitions, retry wake
+once on failure, and retain the overlay when wake cannot be confirmed. Recover
+an already-sleeping native display on page reload when the service is reachable.
+No direct sysfs writes, persistent brightness changes, firmware edits, or new
+dependencies. Full workspace build and actual backlight acceptance pending.
+
+## 0.6.0 — Single-process deployment candidate
+
+0.5.4 physical sleep/wake reported working on Car Thing; five-minute idle
+sleep has not yet been explicitly observed. Preserve the wheel clearance and
+physical controls. Full workspace checks should be run before committing.
+
+Serve the built Vite UI and the existing API from one loopback-only gateway
+process when MEDIATHING_SERVE_UI=1. No development server or HMR required.
+Use port 5173 for the current USB tunnel so the device keeps the same origin
+and native display integration. Only built index and flat known assets are
+served; unknown API routes, arbitrary paths and escaping symlinks are refused.
+No new dependencies, credential migration, firmware edits, or LAN exposure.
+Actual standalone companion hardware and automatic startup remain future work.

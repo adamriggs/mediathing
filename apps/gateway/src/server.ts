@@ -2,11 +2,18 @@ import http from "node:http";
 import { URL } from "node:url";
 import { PlexSourceAdapter } from "@mediathing/source-plex";
 import { loadGatewayConfig } from "./config.js";
+import { createBuiltUi } from "./builtUi.js";
 import { handleGoogleTv, closeTvSessions } from "./googleTvRoutes.js";
 
 import { buildPlexLink, plexRatingKey, type PlexLaunchAction } from "../../../packages/device-google-tv/src/plexLinks.js";
 
 const config = loadGatewayConfig();
+const serveUi = process.env.MEDIATHING_SERVE_UI === "1";
+// No authenticated LAN API yet. The production bundle is served on loopback.
+if (serveUi && config.host !== "127.0.0.1" && config.host !== "::1") {
+  throw new Error("Built UI mode requires a loopback gateway host.");
+}
+const builtUi = serveUi ? await createBuiltUi() : undefined;
 const plex = new PlexSourceAdapter({
   baseUrl: config.plexUrl, token: config.plexToken, mock: config.plexMock,
   clientIdentifier: "mediathing-development", product: "MediaThing", version: "0.1.0"
@@ -51,7 +58,7 @@ async function handleRequest(request: http.IncomingMessage, response: http.Serve
   const url = new URL(request.url, `http://${request.headers.host ?? `${config.host}:${config.port}`}`);
   if (await handleGoogleTv(request, response, url, resolvePlexLink)) return;
   if (request.method === "GET" && url.pathname === "/api/health") {
-    sendJson(response, 200, {ok: true, product: "MediaThing Gateway", version: "0.4.1", plexConfigured: plex.configured, plexMock: config.plexMock});
+    sendJson(response, 200, {ok: true, product: "MediaThing Gateway", version: "0.6.0", plexConfigured: plex.configured, plexMock: config.plexMock});
     return;
   }
   if (request.method === "GET" && url.pathname === "/api/plex/continue-watching") {
@@ -71,6 +78,7 @@ async function handleRequest(request: http.IncomingMessage, response: http.Serve
     } catch (error) { sendError(response, 502, error); }
     return;
   }
+  if (builtUi && await builtUi(request, response, url)) return;
   sendJson(response, 404, {error: "Route not found"});
 }
 const server = http.createServer((request, response) => {
@@ -82,6 +90,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => 
   setTimeout(() => process.exit(0), 3000).unref();
 });
 server.listen(config.port, config.host, () => {
-  console.log(`MediaThing Gateway 0.4.1 listening on http://${config.host}:${config.port}`);
+  console.log(`MediaThing Gateway 0.6.0 listening on http://${config.host}:${config.port}`);
+  if (builtUi) console.log("Serving compiled MediaThing UI (no Vite development server).");
   console.log(plex.configured ? config.plexMock ? "Plex adapter configured in MOCK mode." : "Plex adapter configured for a real server." : "Plex adapter is not configured.");
 });

@@ -11,7 +11,7 @@
     "tv:pair": "tsx src/pairGoogleTv.ts",
     "tv:key": "tsx src/sendGoogleTvKey.ts",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test ../../packages/source-plex/src/*.test.ts ../../packages/device-google-tv/src/*.test.ts"
+    "test": "tsx --test src/*.test.ts ../../packages/source-plex/src/*.test.ts ../../packages/device-google-tv/src/*.test.ts"
   },
   "dependencies": {
     "@mediathing/contracts": "0.1.0",

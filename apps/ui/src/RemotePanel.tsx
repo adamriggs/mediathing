@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 export type TvTarget = { host: string; name: string; pairedAt: string };
 type Status = { state: "disconnected" | "connecting" | "ready"; currentApp?: string; dispatched?: boolean };
 async function request<T>(path: string, post = false): Promise<T> {
@@ -19,6 +19,7 @@ export const getTargets = () => request<TvTarget[]>("targets");
 export function RemotePanel({target}: {target: TvTarget}) {
   const [status, setStatus] = useState<Status>({state:"disconnected"});
   const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
   const [notice, setNotice] = useState("");
   const host = encodeURIComponent(target.host);
   useEffect(() => {
@@ -36,17 +37,18 @@ export function RemotePanel({target}: {target: TvTarget}) {
     return () => { alive = false; window.clearInterval(timer); };
   }, [host]);
   async function send(key?: string) {
-    if (busy) return;
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true); setNotice("");
     try {
       const path = key ? `key?host=${host}&key=${encodeURIComponent(key)}` : `connect?host=${host}`;
       const next = await request<Status>(path, true);
       setStatus(next); setNotice(key ? `${key.replaceAll("_", " ")} sent` : "Connected");
     } catch (e) { setNotice(e instanceof Error ? e.message : "TV unavailable"); }
-    finally { setBusy(false); }
+    finally { inFlight.current = false; setBusy(false); }
   }
   function key(command: string, label: string, className = "") {
-    return <button type="button" className={`remote-key ${className}`} disabled={busy} aria-label={command.replaceAll("_", " ")} onClick={() => void send(command)}>{label}</button>;
+    return <button type="button" data-tv-key={command} className={`remote-key ${className}`} disabled={busy} aria-label={command.replaceAll("_", " ")} onClick={() => void send(command)}>{label}</button>;
   }
   return <div className="remote-layout">
     <div className="remote-side">
