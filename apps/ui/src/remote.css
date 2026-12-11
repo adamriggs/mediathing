@@ -50,3 +50,19 @@ main.device-shell {
    a wheel event as keyboard input. Keep the outline inside clipped strips. */
 .device-shell button:focus { outline: 3px solid #e2a253; outline-offset: -3px; }
 .device-shell .media-card:focus .media-art { box-shadow: inset 0 0 0 3px #e2a253; }
+
+/* Streaming app tiles stay inside the existing wheel-safe area. */
+.apps-panel { display:grid; grid-template-rows:minmax(0,1fr) auto; gap:7px; height:100%; padding:4px 22px 0 0; }
+.app-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); grid-template-rows:repeat(2,minmax(0,1fr)); gap:10px; min-height:0; }
+.app-card { display:grid; place-content:center; gap:5px; text-align:center; border:1px solid #ffffff24; border-radius:11px; background:#23272a; color:#f5f4ef; cursor:pointer; min-width:0; min-height:0; padding:7px; }
+.app-card:disabled { opacity:.65; cursor:default; }
+.app-wordmark { font-size:clamp(16px,3vw,23px); font-weight:750; line-height:1.1; }
+.app-card small { font-size:11px; color:#c5c8c4; }
+.app-plex { background:#282217; color:#e9b44c; }
+.app-netflix { background:#2b1619; color:#ff555f; }
+.app-youtube { background:#301c1d; color:#ff6565; }
+.app-apple-tv { background:#25272a; }
+.app-prime-video { background:#162c3a; color:#82d9ff; }
+.app-disney-plus { background:#15233f; color:#c4dcff; }
+.app-card[aria-label$=", currently active"] { border-color:#e2a253; }
+.apps-notice { font-size:12px; color:#e2a253; min-height:16px; overflow-wrap:anywhere; }

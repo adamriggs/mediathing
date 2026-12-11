@@ -43,7 +43,7 @@ export function installHardwareInput(doc: Document = document): () => void {
   function syncFocus() {
     const shell = doc.querySelector<HTMLElement>(".device-shell");
     const overlay = shell && modal(shell);
-    const scope = overlay ?? shell?.querySelector<HTMLElement>(".media-strip") ?? null;
+    const scope = overlay ?? shell?.querySelector<HTMLElement>(".media-strip, .app-grid") ?? null;
     const changed = scope !== previousScope;
     if (changed) { previousScope = scope; previousChoice = null; }
     if (!scope) return;
@@ -64,8 +64,8 @@ export function installHardwareInput(doc: Document = document): () => void {
       const preferred = initial(overlay);
       if (preferred) focus(preferred);
     } else {
-      const cards = choices(scope, ".media-card");
-      const preferred = cards.find(b => b.dataset.mediaId === lastMediaId) ?? cards[0];
+      const cards = choices(scope, ".media-card, .app-card");
+      const preferred = cards.find(b => b.dataset.mediaId && b.dataset.mediaId === lastMediaId) ?? cards[0];
       if (preferred) focus(preferred);
     }
   }
@@ -73,6 +73,7 @@ export function installHardwareInput(doc: Document = document): () => void {
     // Global shortcuts replace the current overlay via App's shared handlers.
     if (code === "Digit1") { click(find(shell, "[data-hw='home']")); return; }
     if (code === "Digit2") { click(find(shell, "[data-hw='remote']")); return; }
+    if (code === "Digit4") { click(find(shell, "[data-hw='apps']")); return; }
     if (code === "Digit3") { click(find(shell, "[data-hw='target']")); return; }
     if (code === "KeyM") { click(find(shell, "[data-hw='settings']")); return; }
     const overlay = modal(shell);
@@ -96,7 +97,7 @@ export function installHardwareInput(doc: Document = document): () => void {
     } else if (code === "Enter") {
       if (remote) click(find(remote, "[data-tv-key='OK']"));
       else {
-        const buttons = choices(shell, ".media-card");
+        const buttons = choices(shell, ".media-card, .app-card");
         const active = buttons.find(button => button === doc.activeElement);
         if (active) click(active);
         else if (buttons[0]) focus(buttons[0]);
@@ -148,7 +149,7 @@ export function installHardwareInput(doc: Document = document): () => void {
     const remote = shell.querySelector(".remote-layout");
     event.preventDefault();
     if (remote) click(find(remote, `[data-tv-key='${event.deltaX < 0 ? "LEFT" : "RIGHT"}']`));
-    else move(choices(shell, ".media-card"), Math.sign(event.deltaX));
+    else move(choices(shell, ".media-card, .app-card"), Math.sign(event.deltaX));
   }
   const reset = () => {
     held.clear();

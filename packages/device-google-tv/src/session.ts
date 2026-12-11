@@ -3,6 +3,8 @@ import { readdir } from "node:fs/promises";
 import { googleTvCredentialDirectory, loadGoogleTvCredentials } from "./credentials.js";
 import { isBenignGoogleTvKeyAck, type GoogleTvCommand } from "./remote.js";
 
+import { resolveAppLink } from "./appLinks.js";
+
 const keys: Record<GoogleTvCommand, number> = {
   HOME: RemoteKeyCode.KEYCODE_HOME, BACK: RemoteKeyCode.KEYCODE_BACK,
   UP: RemoteKeyCode.KEYCODE_DPAD_UP, DOWN: RemoteKeyCode.KEYCODE_DPAD_DOWN,
@@ -130,6 +132,12 @@ export class GoogleTvSession {
   send(command: GoogleTvCommand): Promise<void> {
     if (!isSessionCommand(command)) return Promise.reject(new Error("Unsupported command"));
     return this.dispatch(remote => remote.sendKey(keys[command], RemoteDirection.SHORT));
+  }
+  launchApp(id: string): Promise<void> {
+    let link: string;
+    try { link = resolveAppLink(id); }
+    catch (error) { return Promise.reject(error); }
+    return this.dispatch(remote => remote.sendAppLink(link));
   }
   launchPlex(link: string): Promise<void> {
     if (!link.startsWith("plex://libraries/") && !link.startsWith("plex://watch/video?uri=")) {

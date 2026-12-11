@@ -7,7 +7,7 @@ function privateV4(host: string): boolean {
   return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
 }
 const readRoutes = new Set(["/api/health", "/api/plex/continue-watching", "/api/artwork/plex", "/api/google-tv/targets", "/api/google-tv/status"]);
-const commandRoutes = new Set(["/api/google-tv/connect", "/api/google-tv/key", "/api/google-tv/plex"]);
+const commandRoutes = new Set(["/api/google-tv/connect", "/api/google-tv/key", "/api/google-tv/plex", "/api/google-tv/app"]);
 
 /** Loopback remains compatible; private LAN is explicit, authenticated, API-only. */
 export function createGatewayAccess(host: string, token: string | undefined, serveUi: boolean) {

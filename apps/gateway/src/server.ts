@@ -63,7 +63,7 @@ async function handleRequest(request: http.IncomingMessage, response: http.Serve
   }
   if (await handleGoogleTv(request, response, url, resolvePlexLink)) return;
   if (request.method === "GET" && url.pathname === "/api/health") {
-    sendJson(response, 200, {ok: true, product: "MediaThing Gateway", version: "0.7.0-dev.2", plexConfigured: plex.configured, plexMock: config.plexMock});
+    sendJson(response, 200, {ok: true, product: "MediaThing Gateway", version: "0.8.0-dev.2", plexConfigured: plex.configured, plexMock: config.plexMock});
     return;
   }
   if (request.method === "GET" && url.pathname === "/api/plex/continue-watching") {
@@ -102,7 +102,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => 
   setTimeout(() => process.exit(0), 3000).unref();
 });
 server.listen(config.port, config.host, () => {
-  console.log(`MediaThing Gateway 0.7.0-dev.2 listening on http://${config.host}:${config.port}`);
+  console.log(`MediaThing Gateway 0.8.0-dev.2 listening on http://${config.host}:${config.port}`);
   if (builtUi) console.log("Serving compiled MediaThing UI (no Vite development server).");
   if (access.lan) console.log("Authenticated private LAN API; bounded thumbnails enabled, static UI disabled.");
   console.log(plex.configured ? config.plexMock ? "Plex adapter configured in MOCK mode." : "Plex adapter configured for a real server." : "Plex adapter is not configured.");

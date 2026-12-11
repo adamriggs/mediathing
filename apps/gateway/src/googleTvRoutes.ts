@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { GoogleTvSession, isSessionCommand, listSavedTargets } from "../../../packages/device-google-tv/src/session.js";
 
+import { resolveAppLink } from "../../../packages/device-google-tv/src/appLinks.js";
 import type { PlexLaunchAction } from "../../../packages/device-google-tv/src/plexLinks.js";
 
 type ResolvePlexLink = (itemId: string, action: PlexLaunchAction) => Promise<string>;
@@ -35,6 +36,12 @@ export async function handleGoogleTv(req: IncomingMessage, res: ServerResponse, 
       const key = url.searchParams.get("key");
       if (!isSessionCommand(key)) { json(res, 400, {error: "Unsupported remote key"}); return true; }
       await session.send(key);
+    } else if (url.pathname === "/api/google-tv/app") {
+      const id = url.searchParams.get("id");
+      if (!id) { json(res, 400, {error: "Select a supported application"}); return true; }
+      try { resolveAppLink(id); }
+      catch { json(res, 400, {error: "Unsupported application ID"}); return true; }
+      await session.launchApp(id);
     } else if (url.pathname === "/api/google-tv/plex") {
       const itemId = url.searchParams.get("item");
       const action = url.searchParams.get("action");
@@ -43,7 +50,7 @@ export async function handleGoogleTv(req: IncomingMessage, res: ServerResponse, 
       }
       await session.launchPlex(await resolvePlexLink(itemId, action));
     } else { json(res, 404, {error: "Unknown TV route"}); return true; }
-    json(res, 200, { ...session.status(), dispatched: url.pathname.endsWith("/key") || url.pathname.endsWith("/plex") });
+    json(res, 200, { ...session.status(), dispatched: url.pathname.endsWith("/key") || url.pathname.endsWith("/plex") || url.pathname.endsWith("/app") });
   } catch (error) {
     json(res, 502, {error: error instanceof Error ? error.message : "TV connection failed"});
   }

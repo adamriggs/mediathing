@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { gatewayFetch, isBridgeThing } from "./gatewayTransport";
+import { appName, type AppId } from "../../../packages/device-google-tv/src/appLinks";
 export type TvTarget = { host: string; name: string; pairedAt: string };
-type Status = { state: "disconnected" | "connecting" | "ready"; currentApp?: string; dispatched?: boolean };
+export type Status = { state: "disconnected" | "connecting" | "ready"; currentApp?: string; dispatched?: boolean };
 async function request<T>(path: string, post = false): Promise<T> {
   const response = await gatewayFetch(`/api/google-tv/${path}`, post ? {method: "POST", headers: {"X-MediaThing-Command": "1"}} : undefined);
   const body = await response.json();
@@ -16,12 +17,19 @@ export function confirmPlexPlayback(target: TvTarget) {
   const query = new URLSearchParams({host: target.host, key: "OK"});
   return request<Status>(`key?${query}`, true);
 }
+export function launchTvApp(target: TvTarget, id: AppId) {
+  const query = new URLSearchParams({host: target.host, id});
+  return request<Status>(`app?${query}`, true);
+}
+export function getTvStatus(target: TvTarget) {
+  return request<Status>(`status?host=${encodeURIComponent(target.host)}`);
+}
 export const getTargets = () => request<TvTarget[]>("targets");
-export function RemotePanel({target}: {target: TvTarget}) {
+export function RemotePanel({target, initialNotice = ""}: {target: TvTarget; initialNotice?: string}) {
   const [status, setStatus] = useState<Status>({state:"disconnected"});
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(initialNotice);
   const host = encodeURIComponent(target.host);
   useEffect(() => {
     let alive = true;
@@ -55,7 +63,7 @@ export function RemotePanel({target}: {target: TvTarget}) {
     <div className="remote-side">
       <strong>{target.name}</strong>
       <small>{target.host} · {status.state}</small>
-      <small className="remote-app">{status.currentApp || "Current app not reported"}</small>
+      <small className="remote-app">{status.state === "ready" ? (appName(status.currentApp) || status.currentApp || "Current app not reported") : "Current app not reported"}</small>
       <button type="button" className="remote-key" disabled={busy || status.state === "ready"} onClick={() => void send()}>Connect</button>
       <div role="status" className="remote-notice">{busy ? "Sending…" : notice}</div>
     </div>
