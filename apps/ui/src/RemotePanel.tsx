@@ -7,6 +7,14 @@ async function request<T>(path: string, post = false): Promise<T> {
   if (!response.ok) throw new Error(body.error || `HTTP ${response.status}`);
   return body as T;
 }
+export function launchPlexItem(target: TvTarget, itemId: string, action: "details" | "start") {
+  const query = new URLSearchParams({host: target.host, item: itemId, action});
+  return request<Status>(`plex?${query}`, true);
+}
+export function confirmPlexPlayback(target: TvTarget) {
+  const query = new URLSearchParams({host: target.host, key: "OK"});
+  return request<Status>(`key?${query}`, true);
+}
 export const getTargets = () => request<TvTarget[]>("targets");
 export function RemotePanel({target}: {target: TvTarget}) {
   const [status, setStatus] = useState<Status>({state:"disconnected"});

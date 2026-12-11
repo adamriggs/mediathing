@@ -4,11 +4,38 @@ import { PlexSourceAdapter } from "@mediathing/source-plex";
 import { loadGatewayConfig } from "./config.js";
 import { handleGoogleTv, closeTvSessions } from "./googleTvRoutes.js";
 
+import { buildPlexLink, plexRatingKey, type PlexLaunchAction } from "../../../packages/device-google-tv/src/plexLinks.js";
+
 const config = loadGatewayConfig();
 const plex = new PlexSourceAdapter({
   baseUrl: config.plexUrl, token: config.plexToken, mock: config.plexMock,
   clientIdentifier: "mediathing-development", product: "MediaThing", version: "0.1.0"
 });
+async function resolvePlexLink(itemId: string, action: PlexLaunchAction): Promise<string> {
+  if (!config.plexUrl || !config.plexToken || config.plexMock) throw new Error("A real Plex server must be configured");
+  // The browser supplies only an item ID and action, never a URL or credentials.
+  const response = await fetch(`${config.plexUrl.replace(/\/+$/, "")}/identity`, {
+    headers: { "X-Plex-Token": config.plexToken, Accept: "application/xml" },
+    signal: AbortSignal.timeout(5000), redirect: "error"
+  });
+  if (!response.ok) throw new Error(`Plex identity request failed: HTTP ${response.status}`);
+  const id = (await response.text()).match(/machineIdentifier="([a-f0-9]{40})"/i)?.[1];
+  if (!id) throw new Error("Plex server identity unavailable");
+  const key = plexRatingKey(itemId);
+  if (action === "start") return buildPlexLink(id, key, action);
+  // Resolve the type and series parent on the server, not from browser input.
+  const metadataResponse = await fetch(`${config.plexUrl.replace(/\/+$/, "")}/library/metadata/${key}`, {
+    headers: { "X-Plex-Token": config.plexToken, Accept: "application/json" },
+    signal: AbortSignal.timeout(5000), redirect: "error"
+  });
+  if (!metadataResponse.ok) throw new Error(`Plex metadata request failed: HTTP ${metadataResponse.status}`);
+  const body = await metadataResponse.json() as {
+    MediaContainer?: { Metadata?: Array<{ratingKey?: unknown; type?: unknown; grandparentRatingKey?: unknown}> }
+  };
+  const item = body.MediaContainer?.Metadata?.find(entry => String(entry.ratingKey) === key);
+  if (!item) throw new Error("Plex metadata for the selected item is unavailable");
+  return buildPlexLink(id, key, action, item);
+}
 function sendJson(response: http.ServerResponse, statusCode: number, value: unknown): void {
   response.writeHead(statusCode, {"Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store"});
   response.end(JSON.stringify(value));
@@ -22,9 +49,9 @@ function sendError(response: http.ServerResponse, statusCode: number, error: unk
 async function handleRequest(request: http.IncomingMessage, response: http.ServerResponse): Promise<void> {
   if (!request.url) { sendJson(response, 400, {error: "Missing request URL"}); return; }
   const url = new URL(request.url, `http://${request.headers.host ?? `${config.host}:${config.port}`}`);
-  if (await handleGoogleTv(request, response, url)) return;
+  if (await handleGoogleTv(request, response, url, resolvePlexLink)) return;
   if (request.method === "GET" && url.pathname === "/api/health") {
-    sendJson(response, 200, {ok: true, product: "MediaThing Gateway", version: "0.3.0", plexConfigured: plex.configured, plexMock: config.plexMock});
+    sendJson(response, 200, {ok: true, product: "MediaThing Gateway", version: "0.4.1", plexConfigured: plex.configured, plexMock: config.plexMock});
     return;
   }
   if (request.method === "GET" && url.pathname === "/api/plex/continue-watching") {
@@ -55,6 +82,6 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => 
   setTimeout(() => process.exit(0), 3000).unref();
 });
 server.listen(config.port, config.host, () => {
-  console.log(`MediaThing Gateway 0.3.0 listening on http://${config.host}:${config.port}`);
+  console.log(`MediaThing Gateway 0.4.1 listening on http://${config.host}:${config.port}`);
   console.log(plex.configured ? config.plexMock ? "Plex adapter configured in MOCK mode." : "Plex adapter configured for a real server." : "Plex adapter is not configured.");
 });

@@ -16,3 +16,13 @@
 .target-option { width:100%; text-align:left; display:grid; gap:3px; background:#24282b; border:1px solid #ffffff20; border-radius:9px; padding:12px; margin-bottom:9px; cursor:pointer; }
 .target-hint { line-height:1.5; }
 @media (max-width:700px) { .remote-layout { grid-template-columns: minmax(100px,1fr) 185px 115px; gap:10px; } .remote-dpad .remote-key { min-height:48px; } }
+
+.item-scrim { align-items:center; justify-content:center; padding:18px; }
+.item-panel { width:min(610px,100%); max-height:100%; overflow:auto; padding:18px; background:#17191b; border:1px solid #ffffff20; border-radius:14px; }
+.item-panel .settings-heading h2 { overflow-wrap:anywhere; font-size:22px; }
+.item-panel .icon-button { flex:none; }
+.item-body { display:grid; grid-template-columns: minmax(0, 42%) 1fr; gap:16px; align-items:start; margin-top:12px; }
+.item-body img { width:100%; max-height:180px; object-fit:cover; border-radius:10px; }
+.item-copy { grid-column:2; display:grid; gap:7px; min-width:0; }
+.item-copy small { color:#aeb0ad; font-size:12px; }
+.item-panel .remote-notice { min-height:16px; margin-top:8px; }

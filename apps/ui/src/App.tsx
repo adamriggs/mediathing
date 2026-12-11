@@ -2,12 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import type { ContinueWatchingResponse, MediaItem } from "@mediathing/contracts";
 import { getContinueWatching } from "./api";
 import { type SleepMinutes, useIdleScreen } from "./useIdleScreen";
-import { getTargets, RemotePanel, type TvTarget } from "./RemotePanel";
+import { getTargets, launchPlexItem, confirmPlexPlayback, RemotePanel, type TvTarget } from "./RemotePanel";
 import "./remote.css";
 
-function MediaCard({ item }: { item: MediaItem }) {
+function MediaCard({ item, onSelect }: { item: MediaItem; onSelect: () => void }) {
   return (
-    <button className="media-card" type="button" title={item.subtitle}>
+    <button className="media-card" type="button" title={item.subtitle} onClick={onSelect}>
       <div className="media-art">
         {item.artworkUrl ? <img src={item.artworkUrl} alt="" /> :
           <div className="art-placeholder"><span>{item.title.slice(0, 1).toUpperCase()}</span></div>}
@@ -36,6 +36,11 @@ function App() {
   const [targetError, setTargetError] = useState("");
   const [host, setHost] = useState("");
   const [picker, setPicker] = useState(false);
+  const [selected, setSelected] = useState<MediaItem | null>(null);
+  const [launchBusy, setLaunchBusy] = useState(false);
+  const [launchNotice, setLaunchNotice] = useState("");
+  const [opened, setOpened] = useState<{host: string; itemId: string} | null>(null);
+  const canConfirm = !!selected && opened?.host === host && opened?.itemId === selected.id;
   const target = targets.find(t => t.host === host);
   const {sleepMinutes, sleeping, setSleepMinutes, wake} = useIdleScreen();
   async function refresh() {
@@ -50,6 +55,33 @@ function App() {
     catch (e) { setTargetError(e instanceof Error ? e.message : "Unable to load paired TVs"); }
   }
   useEffect(() => { void refresh(); void refreshTargets(); }, []);
+  async function launch(action: "details" | "start") {
+    if (!selected || !target || launchBusy) return;
+    setLaunchBusy(true); setLaunchNotice(""); setOpened(null);
+    try {
+      await launchPlexItem(target, selected.sourceItemId, action);
+      if (action === "details") {
+        setOpened({host: target.host, itemId: selected.id});
+        setLaunchNotice("Link sent. When the correct page and playback button are visible on TV, tap Play / Resume.");
+      } else {
+        setLaunchNotice("Request sent. Check the TV to confirm.");
+      }
+    } catch (e) { setLaunchNotice(e instanceof Error ? e.message : "Unable to send playback request"); }
+    finally { setLaunchBusy(false); }
+  }
+  async function playConfirmed() {
+    if (!target || !canConfirm || launchBusy) return;
+    setLaunchBusy(true); setLaunchNotice("");
+    // Consume the confirmation before dispatch. Never automatically repeat an OK.
+    setOpened(null);
+    try {
+      await confirmPlexPlayback(target);
+      setSelected(null);
+      setScreen("remote");
+    } catch (e) {
+      setLaunchNotice(`${e instanceof Error ? e.message : "Unable to send OK"}. Check the TV before retrying; use the TV remote if needed.`);
+    } finally { setLaunchBusy(false); }
+  }
   const status = useMemo(() => {
     if (loading) return "Connecting";
     if (error) return "Needs attention";
@@ -71,7 +103,7 @@ function App() {
         {!loading && error && <div className="message-card error-card"><div><strong>Couldn’t reach Plex</strong><span>{error}</span></div><button type="button" onClick={refresh}>Try again</button></div>}
         {!loading && !error && plex && !plex.configured && <div className="message-card setup-card"><div><strong>Connect Plex to populate this screen</strong><span>{plex.message}</span></div></div>}
         {!loading && !error && plex?.configured && plex.section.items.length === 0 && <div className="message-card"><div><strong>Nothing waiting for you</strong><span>Plex returned an empty Continue Watching row.</span></div></div>}
-        {!loading && !error && plex?.configured && plex.section.items.length > 0 && <div className="media-strip">{plex.section.items.map(item => <MediaCard key={item.id} item={item}/>)}</div>}
+        {!loading && !error && plex?.configured && plex.section.items.length > 0 && <div className="media-strip">{plex.section.items.map(item => <MediaCard key={item.id} item={item} onSelect={() => {setSelected(item); setOpened(null); setLaunchNotice("");}}/>)}</div>}
       </>}
     </section>
     <footer className="dock">
@@ -81,10 +113,24 @@ function App() {
       <button className="dock-item" type="button" disabled><span>⋯</span>More</button>
     </footer>
     {settingsOpen && <SettingsPanel sleepMinutes={sleepMinutes} onSleepChange={setSleepMinutes} onClose={() => setSettingsOpen(false)}/>}
+    {selected && !picker && <div className="settings-scrim item-scrim"><section className="item-panel" role="dialog" aria-modal="true" aria-label="Plex item actions">
+      <div className="settings-heading"><div><span className="eyebrow">Plex · {target?.name || "Choose a television"}</span><h2>{selected.title}</h2></div><button type="button" className="icon-button" aria-label="Close item" disabled={launchBusy} onClick={() => {setSelected(null); setOpened(null);}}>×</button></div>
+      <div className="item-body">
+        {selected.artworkUrl && <img src={selected.artworkUrl} alt=""/>}
+        <div className="item-copy"><strong>{selected.subtitle || selected.context || "Selected item"}</strong>
+          {selected.positionMs !== undefined && <small>Saved position: {Math.floor(selected.positionMs / 60000)}m {Math.floor(selected.positionMs / 1000) % 60}s</small>}
+          <small>{selected.type === "episode" ? "Open the series on Plex and use its episode/resume controls." : "Open the Plex details page to use its own resume controls."}</small>
+          {target ? <><button type="button" className="remote-key remote-ok" disabled={launchBusy || plex?.source.connected !== true || !selected.playable || !["movie", "episode"].includes(selected.type)} onClick={() => void (canConfirm ? playConfirmed() : launch("details"))}>{canConfirm ? "Play / Resume (OK)" : selected.type === "episode" ? "Open series on TV" : "Open movie on TV"}</button>
+          <button type="button" className="remote-key" disabled={launchBusy || plex?.source.connected !== true || !selected.playable || !["movie", "episode"].includes(selected.type)} onClick={() => void launch("start")}>{selected.type === "episode" ? "Play episode from beginning" : "Play from beginning"}</button></> : <button type="button" className="remote-key remote-ok" onClick={() => {setPicker(true); void refreshTargets();}}>Choose TV</button>}
+          <button type="button" className="refresh-button" disabled={!target || launchBusy} onClick={() => {setSelected(null); setOpened(null); setScreen("remote");}}>TV remote</button>
+        </div>
+      </div>
+      <div className="remote-notice" role="status">{launchBusy ? "Sending to television…" : launchNotice}</div>
+    </section></div>}
     {picker && <div className="settings-scrim"><section className="settings-panel target-panel">
       <div className="settings-heading"><div><span className="eyebrow">Playback target</span><h2>Paired TVs</h2></div><button className="icon-button" type="button" aria-label="Close target picker" onClick={() => setPicker(false)}>×</button></div>
       <p className="target-hint">Saved pairings may have old IP addresses. Choose the television's current address.</p>
-      {targets.map(t => <button key={t.host} className="target-option" type="button" onClick={() => {setHost(t.host); setPicker(false); setScreen("remote");}}><strong>{t.name}</strong><small>{t.host}{t.host === host ? " · Selected" : ""}</small></button>)}
+      {targets.map(t => <button key={t.host} className="target-option" type="button" onClick={() => {setHost(t.host); setOpened(null); setLaunchNotice(""); setPicker(false); if (!selected) setScreen("remote");}}><strong>{t.name}</strong><small>{t.host}{t.host === host ? " · Selected" : ""}</small></button>)}
       {targets.length === 0 && <p className="target-hint">No saved pairings. Pair a TV with the existing CLI first.</p>}
       {targetError && <p role="alert">{targetError}</p>}
       <button className="refresh-button" type="button" onClick={refreshTargets}>Refresh saved TVs</button>

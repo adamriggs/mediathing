@@ -128,16 +128,25 @@ export class GoogleTvSession {
     }
   }
   send(command: GoogleTvCommand): Promise<void> {
+    if (!isSessionCommand(command)) return Promise.reject(new Error("Unsupported command"));
+    return this.dispatch(remote => remote.sendKey(keys[command], RemoteDirection.SHORT));
+  }
+  launchPlex(link: string): Promise<void> {
+    if (!link.startsWith("plex://libraries/") && !link.startsWith("plex://watch/video?uri=")) {
+      return Promise.reject(new Error("Unsupported Plex link"));
+    }
+    return this.dispatch(remote => remote.sendAppLink(link));
+  }
+  private dispatch(action: (remote: Remote) => void): Promise<void> {
     const job = this.queue.then(async () => {
-      if (!isSessionCommand(command)) throw new Error("Unsupported command");
       await this.connect();
       const remote = this.remote;
       if (!remote || this.state.state !== "ready") throw new Error("TV not ready");
       try {
-        remote.sendKey(keys[command], RemoteDirection.SHORT);
+        action(remote);
         this.touch();
         await sleep(250);
-        if (this.remote !== remote) throw new Error("Connection interrupted; key execution unknown");
+        if (this.remote !== remote) throw new Error("Connection interrupted; command execution unknown");
       } catch (error) {
         if (this.remote === remote) this.close();
         throw error;

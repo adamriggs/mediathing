@@ -123,3 +123,39 @@ Acceptance pending: full workspace tests/build, real-TV UI navigation, disconnec
 volume control, and launcher/Plex context. The command response indicates dispatch,
 not a verified on-screen effect. Automatic IP reassociation, in-app pairing, app links,
 physical device integration and playback transport remain future work.
+
+## 0.4 — Plex item launch (candidate)
+
+0.3 acceptance: 7 tests, production build, gateway typecheck, repository safety and actual TV navigation passed. Commit 0c18330.
+
+Real-TV link experiments: direct movie playback worked but started at zero; viewOffset and autoPlay were ignored. The libraries/unmatched details link opened the correct movie page.
+
+Candidate: use the existing persistent session for both item actions; resolve the server identity in the gateway, validate item ID and action, and keep credentials out of the UI. Details is the primary action; start is explicitly from beginning. No resume or seek guarantee. Episode links and UI dispatch require real-device validation.
+
+## 0.4.1 — Correct Plex television navigation (candidate)
+
+0.4 build, typecheck, repository safety and all 10 unit tests passed locally.
+Movies worked. Episode IDs sent to the movie details route produced incomplete
+metadata and audio-only playback from that page. A real-TV diagnostic using
+`unmatched/tv/<encoded series metadata path>` with the parent series ID
+opened the correct full series details and playback via the remote worked.
+
+This patch resolves the type and parent through the authenticated Plex metadata
+endpoint, uses the TV-specific route for episodes, and labels the action Open
+series on TV. Movie links are unchanged; direct start still targets the selected
+episode, not its parent. Direct episode start remains unverified. Missing
+metadata fails explicitly instead of falling back to the incorrect movie route.
+Plex's internal Back history still accumulates; no speculative reset or blind
+Back sequence is introduced. Direct resume offsets remain unsupported by tests.
+
+## 0.4.2 — Two-step playback confirmation (candidate)
+
+0.4.1 real-TV UI acceptance: series details loaded correctly, normal playback
+worked and the user confirmed that OK resumes at the saved position. The
+new primary action first sends the existing details link. Once dispatched,
+it becomes Play / Resume (OK); the user verifies the visible playback focus
+on the TV before pressing it. No timer-based OK, no assertion of page-ready
+state, no unsupported seek API. The second action sends one ordinary OK and
+opens the remote panel. Confirmation is scoped to the selected item and TV,
+cleared on selection/target changes, errors and close. Direct start remains
+separate. Plex Back history is unchanged.
