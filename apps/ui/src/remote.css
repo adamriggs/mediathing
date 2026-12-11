@@ -1,0 +1,18 @@
+.remote-layout { display:grid; grid-template-columns: 1fr 232px 128px; gap:16px; align-items:center; height:100%; padding:8px 22px 8px 0; }
+.remote-side { display:grid; align-content:center; gap:7px; min-width:0; }
+.remote-side strong { font-size:20px; }
+.remote-side small,.target-hint,.target-option small { color:#aeb0ad; font-size:12px; }
+.remote-app { overflow-wrap:anywhere; }
+.remote-notice { min-height:40px; color:#e2a253; font-size:12px; overflow-wrap:anywhere; }
+.remote-dpad { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:6px; }
+.remote-key { border:1px solid #ffffff20; background:#282c2f; border-radius:10px; min-height:44px; padding:8px; cursor:pointer; }
+.remote-dpad .remote-key { min-height:57px; font-size:19px; }
+.remote-key:active,.target-option:active { background:#68502f; }
+.remote-key:disabled { opacity:.55; cursor:default; }
+.remote-ok { background:#d79342; color:#17120c; font-weight:750; }
+.remote-actions { grid-template-columns:1fr 1fr; }
+.remote-actions .remote-key:last-child { grid-column:1 / -1; }
+.target-panel { overflow:auto; }
+.target-option { width:100%; text-align:left; display:grid; gap:3px; background:#24282b; border:1px solid #ffffff20; border-radius:9px; padding:12px; margin-bottom:9px; cursor:pointer; }
+.target-hint { line-height:1.5; }
+@media (max-width:700px) { .remote-layout { grid-template-columns: minmax(100px,1fr) 185px 115px; gap:10px; } .remote-dpad .remote-key { min-height:48px; } }

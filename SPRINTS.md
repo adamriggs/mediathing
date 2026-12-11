@@ -62,7 +62,6 @@ Tested against Plex for Android TV:
 - DPAD_CENTER/OK: delivered, no playback effect.
 
 Conclusion:
-
 Google TV Remote v2 is useful for device/navigation control, but injected keys
 are not a working Plex transport-control mechanism on this target.
 
@@ -98,3 +97,29 @@ Next:
 - first Git commit;
 - Google TV target picker/navigation UI;
 - Plex Android app/deep-link launch experiment.
+
+## 0.3 — Persistent Google TV navigation (candidate)
+
+Real-device diagnostic before this patch:
+
+- Plex Continue Watching works after server migration using the existing token.
+- TV discovery succeeds on the repeater network; DHCP address changed and TV was paired again.
+- Single-command connections were inconsistent; an intermittent CLI hang occurred.
+- A persistent connection with a two-second post-ready wait and explicit SHORT key
+  presses successfully navigated the Google TV launcher (RIGHT twice, LEFT, DOWN,
+  UP, HOME). Foreground application was reported.
+- OK previously revealed the controls in Plex; RIGHT previously advanced its playhead.
+
+Candidate implementation:
+
+- Gateway-owned persistent sessions with serialized key dispatch, bounded startup,
+  idle disconnect, current-app observation, and no automatic replay of uncertain commands.
+- Saved IPv4 target picker, including saved pairings not currently discoverable.
+- 800x480 navigation panel (D-pad, OK, Home, Back, volume and mute).
+- Existing Plex home, settings, and simulated idle screen retained.
+- No dependency changes or credential migration; no new playback protocol claims.
+
+Acceptance pending: full workspace tests/build, real-TV UI navigation, disconnect/reconnect,
+volume control, and launcher/Plex context. The command response indicates dispatch,
+not a verified on-screen effect. Automatic IP reassociation, in-app pairing, app links,
+physical device integration and playback transport remain future work.
