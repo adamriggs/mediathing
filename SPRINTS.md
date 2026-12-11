@@ -246,3 +246,16 @@ and native display integration. Only built index and flat known assets are
 served; unknown API routes, arbitrary paths and escaping symlinks are refused.
 No new dependencies, credential migration, firmware edits, or LAN exposure.
 Actual standalone companion hardware and automatic startup remain future work.
+
+## 0.7.0-dev.3 — BridgeThing native backlight candidate
+
+User accepted the dev.2 wireless artwork and TV controls, with improved wheel
+responsiveness. All tested physical controls worked; double pressing the rightmost
+button returns to the BridgeThing launcher. Current gateway is still on MacBook.
+
+BridgeThing hardware state and brightness commands operate locally. Preserve
+previous mode/level in local recovery storage before dimming, read back the
+requested state, restore on wake or subsequent MediaThing startup, retain recovery
+on failure. First hardware trial uses 3% instead of persistent zero to keep a
+recovery path visible. No changes to gateway runtime or dependencies. Full physical
+blackout, wake behavior, power loss recovery and OMV deployment remain unverified.

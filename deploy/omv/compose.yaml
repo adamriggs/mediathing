@@ -1,0 +1,28 @@
+services:
+  gateway:
+    build:
+      context: ../..
+      dockerfile: deploy/omv/Dockerfile
+    network_mode: host
+    init: true
+    restart: unless-stopped
+    env_file:
+      - /opt/mediathing/state/gateway.env
+    environment:
+      MEDIATHING_GATEWAY_HOST: "192.168.0.68"
+      MEDIATHING_GATEWAY_PORT: "8787"
+      MEDIATHING_SERVE_UI: "0"
+      HOME: /home/node
+    volumes:
+      - /opt/mediathing/state/plex.env.local:/app/apps/gateway/.env.local:ro
+      - /opt/mediathing/state/google-tv:/home/node/.mediathing/google-tv:ro
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://'+process.env.MEDIATHING_GATEWAY_HOST+':'+process.env.MEDIATHING_GATEWAY_PORT+'/api/health',{headers:{Authorization:'Bearer '+process.env.MEDIATHING_GATEWAY_TOKEN},signal:AbortSignal.timeout(4000)}).then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 6s
+      retries: 3
+      start_period: 20s

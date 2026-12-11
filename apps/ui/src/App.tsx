@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ContinueWatchingResponse, MediaItem } from "@mediathing/contracts";
 import { getContinueWatching } from "./api";
+import { isBridgeThing } from "./gatewayTransport";
+import { WirelessArtwork } from "./WirelessArtwork";
 import { type SleepMinutes, useIdleScreen } from "./useIdleScreen";
 import { getTargets, launchPlexItem, confirmPlexPlayback, RemotePanel, type TvTarget } from "./RemotePanel";
 import "./remote.css";
@@ -10,7 +12,7 @@ function MediaCard({ item, onSelect }: { item: MediaItem; onSelect: () => void }
   return (
     <button className="media-card" data-media-id={item.id} type="button" title={item.subtitle} onClick={onSelect}>
       <div className="media-art">
-        {item.artworkUrl ? <img src={item.artworkUrl} alt="" loading="lazy" decoding="async" /> :
+        {item.artworkUrl ? (isBridgeThing ? <WirelessArtwork path={item.artworkUrl} placeholder={item.title.slice(0, 1).toUpperCase()} /> : <img src={item.artworkUrl} alt="" loading="lazy" decoding="async" />) :
           <div className="art-placeholder"><span>{item.title.slice(0, 1).toUpperCase()}</span></div>}
         {item.progress !== undefined && <div className="progress-track"><div className="progress-value" style={{width: `${Math.max(2, item.progress * 100)}%`}} /></div>}
       </div>
@@ -23,7 +25,7 @@ function SettingsPanel({ sleepMinutes, nativeDisplay, onSleepChange, onSleepNow,
     <div className="settings-heading"><div><span className="eyebrow">MediaThing</span><h2>Settings</h2></div><button className="icon-button" type="button" data-hw="close" aria-label="Close settings" onClick={onClose}>×</button></div>
     <label className="settings-field"><span>Screen sleep</span><select value={sleepMinutes} onChange={event => onSleepChange(Number(event.target.value) as SleepMinutes)}>
       <option value={0}>Never</option><option value={5}>After 5 minutes</option><option value={10}>After 10 minutes</option><option value={20}>After 20 minutes</option>
-    </select><small>{nativeDisplay ? "Nocturne turns off the physical backlight. Touch or press any control to wake." : "Software sleep: this screen blacks out without changing hardware brightness."}</small></label>
+    </select><small>{nativeDisplay ? (isBridgeThing ? "BridgeThing dims the physical backlight to 3% during this trial. Touch or press any control to wake." : "Nocturne turns off the physical backlight. Touch or press any control to wake.") : "Software sleep: this screen blacks out without changing hardware brightness."}</small></label>
     <div className="settings-coming"><button type="button" className="remote-key" onClick={onSleepNow}>Sleep now</button><p>Hold the settings button to sleep immediately.</p></div>
   </section></div>;
 }
@@ -149,7 +151,7 @@ function App() {
     {selected && !picker && !settingsOpen && <div className="settings-scrim item-scrim"><section className="item-panel" role="dialog" aria-modal="true" aria-label="Plex item actions">
       <div className="settings-heading"><div><span className="eyebrow">Plex · {target?.name || "Choose a television"}</span><h2>{selected.title}</h2></div><button type="button" className="icon-button" data-hw="close" aria-label="Close item" disabled={launchBusy} onClick={() => {setSelected(null); setOpened(null);}}>×</button></div>
       <div className="item-body">
-        {selected.artworkUrl && <img src={selected.artworkUrl} alt=""/>}
+        {selected.artworkUrl && (isBridgeThing ? <WirelessArtwork path={selected.artworkUrl} /> : <img src={selected.artworkUrl} alt=""/>)}
         <div className="item-copy"><strong>{selected.subtitle || selected.context || "Selected item"}</strong>
           {selected.positionMs !== undefined && <small>Saved position: {Math.floor(selected.positionMs / 60000)}m {Math.floor(selected.positionMs / 1000) % 60}s</small>}
           <small>{selected.type === "episode" ? "Open the series on Plex and use its episode/resume controls." : "Open the Plex details page to use its own resume controls."}</small>

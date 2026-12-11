@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { gatewayFetch, isBridgeThing } from "./gatewayTransport";
 export type TvTarget = { host: string; name: string; pairedAt: string };
 type Status = { state: "disconnected" | "connecting" | "ready"; currentApp?: string; dispatched?: boolean };
 async function request<T>(path: string, post = false): Promise<T> {
-  const response = await fetch(`/api/google-tv/${path}`, post ? {method: "POST", headers: {"X-MediaThing-Command": "1"}} : undefined);
+  const response = await gatewayFetch(`/api/google-tv/${path}`, post ? {method: "POST", headers: {"X-MediaThing-Command": "1"}} : undefined);
   const body = await response.json();
   if (!response.ok) throw new Error(body.error || `HTTP ${response.status}`);
   return body as T;
@@ -33,7 +34,7 @@ export function RemotePanel({target}: {target: TvTarget}) {
       finally { pending = false; }
     }
     void poll();
-    const timer = window.setInterval(poll, 1500);
+    const timer = window.setInterval(poll, isBridgeThing ? 5000 : 1500);
     return () => { alive = false; window.clearInterval(timer); };
   }, [host]);
   async function send(key?: string) {

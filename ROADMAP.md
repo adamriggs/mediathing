@@ -273,3 +273,24 @@ Parts-planning note:
 | Vizio SmartCast | additional real target | 3 | planned |
 | Plex Media Server | first rich content source | 1 | Continue Watching + sessions working |
 | Nocturne Car Thing | final UI/hardware platform | 1 | installed; integration later |
+
+## Revised sequence — wireless MediaThing
+
+BridgeThing phone-tunneled networking, authenticated private LAN API, real Plex
+Continue Watching, bounded artwork and Google TV navigation are hardware-verified
+by the user. Existing wheel and buttons work, with improved responsiveness.
+
+Next sequence:
+1. Native BridgeThing screen dim/wake and brightness recovery (full blackout only
+   after recovery is verified); preserve Nocturne and desktop behavior.
+2. Always-on gateway on OMV, credentials outside the repository, startup/recovery.
+3. Apps screen: capability-aware launch and existing universal remote navigation.
+4. Test direct playback commands separately in each streaming app; do not claim
+   unsupported transport control or assume access to private watchlists.
+5. Investigate provider-specific item deep links and non-interruptive discovery;
+   future idea: browse or stage the next title while current TV playback continues.
+6. Samsung adapter, then Vizio and other playback targets.
+
+Retain known issues: Plex navigation history accumulation, TV HOME does not wake
+standby on the tested setup, and BridgeThing may need the companion opened after
+power cycling. Do not send blind Back sequences. Phone dependency remains.

@@ -2,6 +2,8 @@ import http from "node:http";
 import { URL } from "node:url";
 import { PlexSourceAdapter } from "@mediathing/source-plex";
 import { loadGatewayConfig } from "./config.js";
+import { createGatewayAccess } from "./gatewayAccess.js";
+import { fetchLanArtwork, isPlexArtworkPath } from "./lanArtwork.js";
 import { createBuiltUi } from "./builtUi.js";
 import { handleGoogleTv, closeTvSessions } from "./googleTvRoutes.js";
 
@@ -9,10 +11,7 @@ import { buildPlexLink, plexRatingKey, type PlexLaunchAction } from "../../../pa
 
 const config = loadGatewayConfig();
 const serveUi = process.env.MEDIATHING_SERVE_UI === "1";
-// No authenticated LAN API yet. The production bundle is served on loopback.
-if (serveUi && config.host !== "127.0.0.1" && config.host !== "::1") {
-  throw new Error("Built UI mode requires a loopback gateway host.");
-}
+const access = createGatewayAccess(config.host, process.env.MEDIATHING_GATEWAY_TOKEN, serveUi);
 const builtUi = serveUi ? await createBuiltUi() : undefined;
 const plex = new PlexSourceAdapter({
   baseUrl: config.plexUrl, token: config.plexToken, mock: config.plexMock,
@@ -56,9 +55,15 @@ function sendError(response: http.ServerResponse, statusCode: number, error: unk
 async function handleRequest(request: http.IncomingMessage, response: http.ServerResponse): Promise<void> {
   if (!request.url) { sendJson(response, 400, {error: "Missing request URL"}); return; }
   const url = new URL(request.url, `http://${request.headers.host ?? `${config.host}:${config.port}`}`);
+  if (!access.authorized(request.headers.authorization)) {
+    sendJson(response, 401, {error: "MediaThing gateway authentication required"}); return;
+  }
+  if (!access.allows(url.pathname, request.method)) {
+    sendJson(response, 404, {error: "Route not available in LAN mode"}); return;
+  }
   if (await handleGoogleTv(request, response, url, resolvePlexLink)) return;
   if (request.method === "GET" && url.pathname === "/api/health") {
-    sendJson(response, 200, {ok: true, product: "MediaThing Gateway", version: "0.6.0", plexConfigured: plex.configured, plexMock: config.plexMock});
+    sendJson(response, 200, {ok: true, product: "MediaThing Gateway", version: "0.7.0-dev.2", plexConfigured: plex.configured, plexMock: config.plexMock});
     return;
   }
   if (request.method === "GET" && url.pathname === "/api/plex/continue-watching") {
@@ -70,6 +75,13 @@ async function handleRequest(request: http.IncomingMessage, response: http.Serve
     try {
       const path = url.searchParams.get("path");
       if (!path) { sendJson(response, 400, {error: "Missing Plex artwork path"}); return; }
+      if (access.lan) {
+        if (!isPlexArtworkPath(path)) { sendJson(response, 400, {error: "Unsupported Plex artwork path"}); return; }
+        if (!config.plexUrl || !config.plexToken || config.plexMock) { sendJson(response, 404, {error: "Plex artwork unavailable"}); return; }
+        const thumbnail = await fetchLanArtwork(config.plexUrl, config.plexToken, path);
+        response.writeHead(200, {"Content-Type": thumbnail.contentType, "Content-Length": thumbnail.bytes.length, "Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff"});
+        response.end(thumbnail.bytes); return;
+      }
       const upstream = await plex.fetchArtwork(path);
       if (!upstream.ok || !upstream.body) { sendJson(response, 502, {error: `Plex artwork request failed: HTTP ${upstream.status}`}); return; }
       response.writeHead(200, {"Content-Type": upstream.headers.get("content-type") ?? "image/jpeg", "Cache-Control": "private, max-age=300"});
@@ -90,7 +102,8 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => 
   setTimeout(() => process.exit(0), 3000).unref();
 });
 server.listen(config.port, config.host, () => {
-  console.log(`MediaThing Gateway 0.6.0 listening on http://${config.host}:${config.port}`);
+  console.log(`MediaThing Gateway 0.7.0-dev.2 listening on http://${config.host}:${config.port}`);
   if (builtUi) console.log("Serving compiled MediaThing UI (no Vite development server).");
+  if (access.lan) console.log("Authenticated private LAN API; bounded thumbnails enabled, static UI disabled.");
   console.log(plex.configured ? config.plexMock ? "Plex adapter configured in MOCK mode." : "Plex adapter configured for a real server." : "Plex adapter is not configured.");
 });

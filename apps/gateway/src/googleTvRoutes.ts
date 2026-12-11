@@ -25,7 +25,7 @@ export async function handleGoogleTv(req: IncomingMessage, res: ServerResponse, 
     json(res, 200, session.status()); return true;
   }
   // A custom header prevents cross-origin HTML forms from dispatching keys.
-  // Gateway remains a loopback-only development service, not an authenticated LAN API.
+  // LAN authentication is enforced by the gateway before this handler.
   if (req.method !== "POST" || req.headers["x-mediathing-command"] !== "1") {
     json(res, 405, {error: "POST with MediaThing command header required"}); return true;
   }

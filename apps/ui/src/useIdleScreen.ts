@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { displayRequest, isNocturneLocation } from "./nocturneDisplay";
+import { displayRequest, displayPlatform, hasPendingBridgeSleep } from "./displayPlatform";
 
 export type SleepMinutes = 0 | 5 | 10 | 20;
 const STORAGE_KEY = "mediathing.sleepMinutes";
@@ -70,10 +70,16 @@ export function useIdleScreen() {
     setSleepMinutesState(value);
   }
   useEffect(() => {
-    if (!isNocturneLocation(window.location)) return;
+    if (!displayPlatform) return;
     let active = true;
     void enqueue(async () => {
       if (!active) return;
+      // A power loss can leave a persistent BridgeThing brightness change.
+      // Keep wake recovery available even if the initial hardware read fails.
+      if (hasPendingBridgeSleep()) {
+        nativeMayBeSleeping.current = true;
+        setScreenSleeping(true);
+      }
       try {
         const state = await displayRequest("get");
         if (!active) return;
@@ -86,7 +92,10 @@ export function useIdleScreen() {
           try { await restoreBacklight(); setScreenSleeping(false); }
           catch { setWakeError("Wake not confirmed. Press again to retry."); }
         }
-      } catch (error) { console.warn("Native display unavailable; using software sleep:", error); }
+      } catch (error) {
+        if (nativeMayBeSleeping.current) setWakeError("Wake not confirmed. Press again to retry.");
+        console.warn("Native display unavailable:", error);
+      }
     });
     return () => { active = false; };
   }, []);
