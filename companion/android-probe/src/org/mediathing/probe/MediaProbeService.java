@@ -21,7 +21,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 
-/** Local diagnostic snapshots and optional authenticated LAN reporting. No notification contents or controls. */
+/** Local diagnostic snapshots and optional authenticated LAN reporting. No notification contents or playback commands; local artwork diagnostics. */
 public final class MediaProbeService extends NotificationListenerService {
     private static final Set<String> SUPPORTED = new HashSet<>(Arrays.asList(
         "com.plexapp.android", "com.google.android.youtube.tv", "com.netflix.ninja",
@@ -65,12 +65,14 @@ public final class MediaProbeService extends NotificationListenerService {
         long value = m.getLong(MediaMetadata.METADATA_KEY_DURATION);
         return value > 0 ? value : JSONObject.NULL;
     }
-    private JSONObject session(MediaController c) throws JSONException {
+    private JSONObject session(MediaController c, JSONArray artwork, boolean export, android.graphics.Bitmap[] image) throws JSONException {
         JSONObject s = new JSONObject();
         s.put("package", c.getPackageName());
         try {
             PlaybackState p = c.getPlaybackState();
             MediaMetadata m = c.getMetadata();
+            try { artwork.put(ArtworkProbe.describe(this, c.getPackageName(), m, export)); } catch (RuntimeException | JSONException ignored) { /* Artwork cannot interrupt playback reporting. */ }
+            if (image != null && "com.google.android.youtube.tv".equals(c.getPackageName()) && p != null && (p.getState()==2 || p.getState()==3)) image[0]=NetworkArtwork.select(m);
             s.put("state", p == null ? JSONObject.NULL : p.getState());
             s.put("positionMs", p == null || p.getPosition() < 0 ? JSONObject.NULL : p.getPosition());
             s.put("speed", p == null || Float.isNaN(p.getPlaybackSpeed()) || Float.isInfinite(p.getPlaybackSpeed()) ? JSONObject.NULL : p.getPlaybackSpeed());
@@ -96,14 +98,20 @@ public final class MediaProbeService extends NotificationListenerService {
             root.put("interactive", power == null ? JSONObject.NULL : power.isInteractive());
             JSONArray sessions = new JSONArray();
             root.put("sessions", sessions);
+            JSONArray artwork = new JSONArray();
+            android.graphics.Bitmap[] image = new android.graphics.Bitmap[1];
+            boolean export = ArtworkProbe.consumePreviewRequest(this) && root.optBoolean("interactive");
             try {
                 MediaSessionManager manager = getSystemService(MediaSessionManager.class);
-                for (MediaController c : manager.getActiveSessions(new ComponentName(this, MediaProbeService.class))) {
-                    if (SUPPORTED.contains(c.getPackageName())) sessions.put(session(c));
+                java.util.List<MediaController> active = manager.getActiveSessions(new ComponentName(this, MediaProbeService.class));
+                for (MediaController c : active) {
+                    if (SUPPORTED.contains(c.getPackageName())) sessions.put(session(c, artwork, export && active.size() == 1, root.optBoolean("interactive") && active.size()==1 ? image : null));
                 }
                 root.put("access", "ok");
             } catch (RuntimeException e) { root.put("access", e.getClass().getSimpleName()); }
-            if (sender != null && "ok".equals(root.optString("access"))) sender.offer(root.toString());
+            if (sender != null && "ok".equals(root.optString("access"))) sender.offer(root.toString(), image[0]);
+            // The sender above has already serialized the existing network schema.
+            root.put("artwork", artwork);
             AtomicFile file = snapshotFile();
             FileOutputStream out = null;
             try {

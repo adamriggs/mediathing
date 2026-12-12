@@ -66,3 +66,22 @@ main.device-shell {
 .app-disney-plus { background:#15233f; color:#c4dcff; }
 .app-card[aria-label$=", currently active"] { border-color:#e2a253; }
 .apps-notice { font-size:12px; color:#e2a253; min-height:16px; overflow-wrap:anywhere; }
+
+/* Read-only metadata plus the same TV navigation keys used by RemotePanel. */
+.remote-layout.now-playing-layout { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto auto; align-items:stretch; gap:8px; padding:4px 22px 0 0; }
+.now-playing-copy { display:flex; flex-direction:column; justify-content:center; gap:6px; padding:12px 15px; min-height:0; overflow:auto; background:#1d2023; border:1px solid #ffffff16; border-radius:12px; }
+.now-playing-copy h2 { margin:0; font-size:clamp(17px,3.4vw,26px); line-height:1.15; overflow-wrap:anywhere; }
+.now-playing-copy p { margin:0; font-size:13px; color:#b6b8b4; line-height:1.3; overflow-wrap:anywhere; }
+.now-playing-line { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.now-playing-state { font-size:13px; font-weight:700; color:#e2a253; }
+.now-playing-progress { display:grid; gap:6px; margin-top:5px; }
+.now-playing-track { background:#3b3e40; height:6px; border-radius:9px; overflow:hidden; }
+.now-playing-track > div { height:100%; background:#d79342; border-radius:9px; }
+.now-playing-time { font-size:13px; color:#c7c9c5; font-variant-numeric:tabular-nums; }
+.now-playing-controls { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.now-playing-controls .remote-key { min-height:44px; }
+.now-playing-notice { min-height:16px; font-size:11px; color:#e2a253; overflow-wrap:anywhere; }
+
+.now-playing-content { display:flex; align-items:center; gap:10px; min-width:0; }
+.now-playing-details { flex:1; min-width:0; display:flex; flex-direction:column; gap:6px; }
+.now-playing-artwork { display:block; flex:0 1 auto; width:auto; max-width:35%; max-height:108px; object-fit:contain; border-radius:5px; }

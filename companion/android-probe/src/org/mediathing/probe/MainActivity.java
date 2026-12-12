@@ -24,7 +24,7 @@ public final class MainActivity extends Activity {
         detail.setTextSize(18);
         detail.setText("Diagnostic only. Grant notification access to inspect supported media sessions. "
             + "While enabled, the latest snapshot is kept in private app storage. "
-            + "No notification content is read and no playback commands are sent. If configured, the latest snapshot is sent to your private LAN gateway. "
+            + "No notification content is read. Local artwork diagnostics are available through private app storage. Playback command dispatch is disabled. If configured, the latest snapshot is sent to your private LAN gateway. "
             + "Return to your streaming app, then inspect the snapshot using ADB or the gateway. "
             + "Revoke access or uninstall after testing.");
         layout.addView(detail);

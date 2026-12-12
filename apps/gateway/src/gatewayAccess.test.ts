@@ -30,6 +30,9 @@ test("LAN requires the exact bearer token and restricts routes and methods", () 
   assert.equal(a.allows("/api/companion/status", "GET"), true);
   assert.equal(a.allows("/api/companion/status", "POST"), false);
   assert.equal(a.allows("/api/companion/snapshot", "POST"), false);
+  assert.equal(a.allows("/api/companion/snapshot-artwork", "POST"), false);
+  assert.equal(a.allows("/api/companion/artwork", "GET"), true);
+  assert.equal(a.allows("/api/companion/artwork", "POST"), false);
   assert.equal(a.allows("/api/artwork/plex", "GET"), true);
   assert.equal(a.allows("/api/artwork/plex", "POST"), false);
   assert.equal(a.allows("/api/artwork/other", "GET"), false);

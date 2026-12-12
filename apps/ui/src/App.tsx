@@ -4,9 +4,10 @@ import { getContinueWatching } from "./api";
 import { isBridgeThing } from "./gatewayTransport";
 import { WirelessArtwork } from "./WirelessArtwork";
 import { type SleepMinutes, useIdleScreen } from "./useIdleScreen";
-import { getTargets, launchPlexItem, confirmPlexPlayback, launchTvApp, RemotePanel, type TvTarget } from "./RemotePanel";
+import { getTargets, launchPlexItem, confirmPlexPlayback, launchTvApp, sendTvKey, RemotePanel, type TvTarget } from "./RemotePanel";
 import "./remote.css";
 import { AppsPanel } from "./AppsPanel";
+import { NowPlayingPanel, type NowPlayingKey } from "./NowPlayingPanel";
 import { applicationCatalog, type AppId } from "../../../packages/device-google-tv/src/appLinks";
 import { installHardwareInput } from "./hardwareInput";
 
@@ -38,7 +39,7 @@ function App() {
   const commandPending = useRef(false);
   const [error, setError] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [screen, setScreen] = useState<"home" | "apps" | "remote">("home");
+  const [screen, setScreen] = useState<"home" | "apps" | "remote" | "now-playing">("home");
   const [targets, setTargets] = useState<TvTarget[]>([]);
   const [targetError, setTargetError] = useState("");
   const [host, setHost] = useState("");
@@ -48,6 +49,7 @@ function App() {
   const [launchNotice, setLaunchNotice] = useState("");
   const [appNotice, setAppNotice] = useState("");
   const [remoteNotice, setRemoteNotice] = useState("");
+  const [nowNotice, setNowNotice] = useState("");
   const [opened, setOpened] = useState<{host: string; itemId: string} | null>(null);
   const canConfirm = !!selected && opened?.host === host && opened?.itemId === selected.id;
   const target = targets.find(t => t.host === host);
@@ -76,9 +78,9 @@ function App() {
     return () => window.clearInterval(timer);
   }, [homeVisible]);
   function dismissItem() { setSelected(null); setOpened(null); setLaunchNotice(""); }
-  function showScreen(next: "home" | "apps" | "remote") {
+  function showScreen(next: "home" | "apps" | "remote" | "now-playing") {
     if (commandPending.current) return;
-    setPicker(false); setSettingsOpen(false); dismissItem(); setAppNotice(""); setRemoteNotice(""); setScreen(next);
+    setPicker(false); setSettingsOpen(false); dismissItem(); setAppNotice(""); setRemoteNotice(""); setNowNotice(""); setScreen(next);
     if (next === "home" && screen === "home" && !settingsOpen && !picker && !selected) void refresh();
   }
   function showPicker() {
@@ -133,6 +135,14 @@ function App() {
       setAppNotice(`${e instanceof Error ? e.message : "Application launch failed"}. Check the TV before retrying.`);
     } finally { commandPending.current = false; setLaunchBusy(false); }
   }
+  async function sendNowPlayingKey(key: NowPlayingKey) {
+    if (!target || commandPending.current) return;
+    commandPending.current = true;
+    setLaunchBusy(true); setNowNotice("");
+    try { await sendTvKey(target, key); setNowNotice(`${key} sent`); }
+    catch (e) { setNowNotice(`${e instanceof Error ? e.message : "Unable to send TV key"}. Check the TV before retrying.`); }
+    finally { commandPending.current = false; setLaunchBusy(false); }
+  }
   const status = useMemo(() => {
     if (loading && !plex) return "Connecting";
     if (error) return plex ? "Refresh failed" : "Needs attention";
@@ -142,15 +152,15 @@ function App() {
   }, [loading, error, plex]);
   if (sleeping) return <button className="sleep-screen" type="button" aria-label="Wake MediaThing" onClick={wake}><span className="sleep-dot" />{wakeError && <span role="status">{wakeError}</span>}</button>;
   return <main className="device-shell">
-    <header className="topbar"><div><span className="brand">MediaThing</span><span className="status">{screen === "home" ? status : screen === "apps" ? "Streaming apps" : "TV controls"}</span></div>
+    <header className="topbar"><div><span className="brand">MediaThing</span><span className="status">{screen === "home" ? status : screen === "apps" ? "Streaming apps" : screen === "now-playing" ? "Playback" : "TV controls"}</span></div>
       <div className="top-actions"><button data-hw="target" disabled={launchBusy} className="target-button" type="button" onClick={showPicker}>{target?.name || "No playback target"} <span>⌄</span></button>
         <button className="icon-button" type="button" data-hw="settings" disabled={launchBusy} aria-label="Settings" onClick={showSettings}>⚙</button></div>
     </header>
-    <section className="hero-row"><div><span className="eyebrow">{screen === "home" ? "Plex" : "Google TV"}</span><h1>{screen === "home" ? "Continue Watching" : screen === "apps" ? "Apps" : "Remote Control"}</h1></div>
+    <section className="hero-row"><div><span className="eyebrow">{screen === "home" ? "Plex" : "Google TV"}</span><h1>{screen === "home" ? "Continue Watching" : screen === "apps" ? "Apps" : screen === "now-playing" ? "Now Playing" : "Remote Control"}</h1></div>
       {screen === "home" ? <button className="refresh-button" type="button" onClick={refresh}>Refresh</button> : <button className="refresh-button" disabled={launchBusy} type="button" onClick={showPicker}>Change TV</button>}
     </section>
     <section className="content-area">
-      {screen === "apps" ? <AppsPanel key={host} target={target} busy={launchBusy} notice={appNotice} onLaunch={id => void openApp(id)} onPick={showPicker}/> : screen === "remote" ? (target ? <RemotePanel key={target.host} target={target} initialNotice={remoteNotice}/> : <div className="message-card"><div><strong>Select a paired television</strong><span>Choose a saved Google TV pairing to use the remote.</span></div><button type="button" onClick={showPicker}>Select TV</button></div>) : <>
+      {screen === "now-playing" ? <NowPlayingPanel key={host} target={target} active={!settingsOpen && !picker && !selected} busy={launchBusy} notice={nowNotice} onKey={key => void sendNowPlayingKey(key)} onPick={showPicker}/> : screen === "apps" ? <AppsPanel key={host} target={target} busy={launchBusy} notice={appNotice} onLaunch={id => void openApp(id)} onPick={showPicker}/> : screen === "remote" ? (target ? <RemotePanel key={target.host} target={target} initialNotice={remoteNotice}/> : <div className="message-card"><div><strong>Select a paired television</strong><span>Choose a saved Google TV pairing to use the remote.</span></div><button type="button" onClick={showPicker}>Select TV</button></div>) : <>
         {loading && !plex && <div className="message-card"><div className="spinner"/><div><strong>Loading your Plex home…</strong><span>MediaThing is asking the local gateway.</span></div></div>}
         {!loading && error && !plex && <div className="message-card error-card"><div><strong>Couldn’t reach Plex</strong><span>{error}</span></div><button type="button" onClick={refresh}>Try again</button></div>}
         {plex && !plex.configured && <div className="message-card setup-card"><div><strong>Connect Plex to populate this screen</strong><span>{plex.message}</span></div></div>}
@@ -162,7 +172,7 @@ function App() {
       <button data-hw="home" disabled={launchBusy} className={`dock-item ${screen === "home" ? "active" : ""}`} type="button" onClick={() => showScreen("home")}><span>⌂</span>Home</button>
       <button data-hw="apps" disabled={launchBusy} className={`dock-item ${screen === "apps" ? "active" : ""}`} type="button" onClick={() => showScreen("apps")}><span>▦</span>Apps</button>
       <button data-hw="remote" disabled={launchBusy} className={`dock-item ${screen === "remote" ? "active" : ""}`} type="button" onClick={() => showScreen("remote")}><span>●</span>Remote</button>
-      <button className="dock-item" type="button" disabled><span>⋯</span>More</button>
+      <button data-hw="now-playing" disabled={launchBusy} className={`dock-item ${screen === "now-playing" ? "active" : ""}`} type="button" onClick={() => showScreen("now-playing")}><span>▶</span>Now Playing</button>
     </footer>
     {settingsOpen && <SettingsPanel sleepMinutes={sleepMinutes} nativeDisplay={nativeDisplay} onSleepChange={setSleepMinutes} onSleepNow={sleep} onClose={() => setSettingsOpen(false)}/>}
     {selected && !picker && !settingsOpen && <div className="settings-scrim item-scrim"><section className="item-panel" role="dialog" aria-modal="true" aria-label="Plex item actions">
@@ -182,7 +192,7 @@ function App() {
     {picker && <div className="settings-scrim"><section className="settings-panel target-panel">
       <div className="settings-heading"><div><span className="eyebrow">Playback target</span><h2>Paired TVs</h2></div><button className="icon-button" type="button" data-hw="close" aria-label="Close target picker" onClick={() => setPicker(false)}>×</button></div>
       <p className="target-hint">Saved pairings may have old IP addresses. Choose the television's current address.</p>
-      {targets.map(t => <button key={t.host} className="target-option" type="button" aria-current={t.host === host ? "true" : undefined} onClick={() => {setHost(t.host); setOpened(null); setLaunchNotice(""); setPicker(false); setAppNotice(""); setRemoteNotice(""); if (!selected && screen !== "apps") setScreen("remote");}}><strong>{t.name}</strong><small>{t.host}{t.host === host ? " · Selected" : ""}</small></button>)}
+      {targets.map(t => <button key={t.host} className="target-option" type="button" aria-current={t.host === host ? "true" : undefined} onClick={() => {setHost(t.host); setOpened(null); setLaunchNotice(""); setPicker(false); setAppNotice(""); setRemoteNotice(""); setNowNotice(""); if (!selected && screen !== "apps" && screen !== "now-playing") setScreen("remote");}}><strong>{t.name}</strong><small>{t.host}{t.host === host ? " · Selected" : ""}</small></button>)}
       {targets.length === 0 && <p className="target-hint">No saved pairings. Pair a TV with the existing CLI first.</p>}
       {targetError && <p role="alert">{targetError}</p>}
       <button className="refresh-button" type="button" onClick={refreshTargets}>Refresh saved TVs</button>

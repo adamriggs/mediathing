@@ -26,7 +26,7 @@ const dist = resolve(target,'dist');
 const push = readFileSync(resolve(src,'scripts/push.ts'),'utf8');
 const manifest = JSON.parse(readFileSync(resolve(src,'public/manifest.json'),'utf8'));
 // A distinct, fixed app ID so the network diagnostic remains available.
-Object.assign(manifest, {id:'e3d5415f-ecab-4ed5-a774-f627f32b0507',name:'MediaThing',version:'0.8.0-dev.2',description:'Wireless MediaThing development build',permissions:['net.fetch'],config:[]});
+Object.assign(manifest, {id:'e3d5415f-ecab-4ed5-a774-f627f32b0507',name:'MediaThing',version:'0.8.0-dev.7',description:'Wireless MediaThing development build',permissions:['net.fetch'],config:[]});
 delete manifest.settings;
 delete manifest.role;
 delete manifest.overlay;

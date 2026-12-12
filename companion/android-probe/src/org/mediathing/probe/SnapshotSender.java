@@ -1,6 +1,8 @@
 package org.mediathing.probe;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import org.json.JSONObject;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.BufferedReader;
@@ -19,10 +21,11 @@ final class SnapshotSender {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final AtomicBoolean busy = new AtomicBoolean(false);
     private volatile boolean closed;
+    private String sentArtworkId;
     SnapshotSender(Context context) { this.context = context.getApplicationContext(); }
-    void offer(String snapshot) {
+    void offer(String snapshot, Bitmap bitmap) {
         if (closed || !busy.compareAndSet(false, true)) return;
-        try { worker.execute(() -> { try { if (!closed) send(snapshot); } finally { busy.set(false); } }); }
+        try { worker.execute(() -> { try { if (!closed) send(snapshot, bitmap); } finally { busy.set(false); } }); }
         catch (RuntimeException e) { busy.set(false); }
     }
     void close() { closed = true; worker.shutdownNow(); }
@@ -33,7 +36,7 @@ final class SnapshotSender {
         for (int i=0;i<4;i++) { p[i]=Integer.parseInt(parts[i]); if (p[i]>255 || !parts[i].equals(Integer.toString(p[i]))) return false; }
         return p[0]==10 || (p[0]==172 && p[1]>=16 && p[1]<=31) || (p[0]==192 && p[1]==168);
     }
-    private void send(String snapshot) {
+    private void send(String snapshot, Bitmap bitmap) {
         HttpURLConnection connection = null;
         try {
             File f = new File(context.getFilesDir(), "gateway.conf");
@@ -44,9 +47,17 @@ final class SnapshotSender {
                 if (r.readLine()!=null) return;
             }
             if (!privateIpv4(ip) || token==null || !token.matches("[a-f0-9]{64}") || closed) return;
-            byte[] bytes=snapshot.getBytes(StandardCharsets.UTF_8);
-            if (bytes.length>16384) return;
-            connection=(HttpURLConnection)new URL("http://"+ip+":8787/api/companion/snapshot").openConnection(java.net.Proxy.NO_PROXY);
+            if (snapshot.getBytes(StandardCharsets.UTF_8).length>16000) return;
+            NetworkArtwork art=NetworkArtwork.encode(bitmap);
+            JSONObject payload=new JSONObject(snapshot);
+            boolean withArtwork=art!=null && !art.id.equals(sentArtworkId);
+            if (art!=null) {
+                payload.put("artworkId",art.id);
+                if(withArtwork) payload.put("artworkJpeg",art.base64);
+            } else sentArtworkId=null;
+            byte[] bytes=payload.toString().getBytes(StandardCharsets.UTF_8);
+            if (bytes.length>(withArtwork?110000:16384)) return;
+            connection=(HttpURLConnection)new URL("http://"+ip+":8787/api/companion/"+(withArtwork?"snapshot-artwork":"snapshot")).openConnection(java.net.Proxy.NO_PROXY);
             connection.setInstanceFollowRedirects(false);
             connection.setConnectTimeout(2000); connection.setReadTimeout(2000);
             connection.setRequestMethod("POST"); connection.setDoOutput(true);
@@ -54,7 +65,10 @@ final class SnapshotSender {
             connection.setRequestProperty("Content-Type", "application/json");
             connection.setFixedLengthStreamingMode(bytes.length);
             try (OutputStream out=connection.getOutputStream()) { out.write(bytes); }
-            connection.getResponseCode(); // Latest snapshot will be tried at the next tick, not replayed.
+            int code=connection.getResponseCode();
+            // After a gateway restart the next normal snapshot asks for the image again.
+            if(code==200 && art!=null && !"1".equals(connection.getHeaderField("X-MediaThing-Artwork-Needed"))) sentArtworkId=art.id;
+            else sentArtworkId=null;
         } catch (Exception ignored) { /* No credentials or titles in logs. */ }
         finally { if (connection!=null) connection.disconnect(); }
     }

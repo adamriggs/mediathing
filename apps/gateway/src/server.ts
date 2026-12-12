@@ -2,6 +2,7 @@ import http from "node:http";
 import { URL } from "node:url";
 import { PlexSourceAdapter } from "@mediathing/source-plex";
 import { loadGatewayConfig } from "./config.js";
+import { currentSession, fetchCurrentPlexArtwork, validId } from "./nowPlayingArtwork.js";
 import { createCompanionStore, handleCompanionUpload } from "./companionSnapshots.js";
 import { createGatewayAccess } from "./gatewayAccess.js";
 import { fetchLanArtwork, isPlexArtworkPath } from "./lanArtwork.js";
@@ -57,8 +58,8 @@ function sendError(response: http.ServerResponse, statusCode: number, error: unk
 async function handleRequest(request: http.IncomingMessage, response: http.ServerResponse): Promise<void> {
   if (!request.url) { sendJson(response, 400, {error: "Missing request URL"}); return; }
   const url = new URL(request.url, `http://${request.headers.host ?? `${config.host}:${config.port}`}`);
-  if (url.pathname === "/api/companion/snapshot") {
-    await handleCompanionUpload(request, response, companion); return;
+  if (url.pathname === "/api/companion/snapshot" || url.pathname === "/api/companion/snapshot-artwork") {
+    await handleCompanionUpload(request, response, companion, url.pathname.endsWith("-artwork")); return;
   }
   if (!access.authorized(request.headers.authorization)) {
     sendJson(response, 401, {error: "MediaThing gateway authentication required"}); return;
@@ -69,9 +70,23 @@ async function handleRequest(request: http.IncomingMessage, response: http.Serve
   if (request.method === "GET" && url.pathname === "/api/companion/status") {
     sendJson(response, 200, companion.status(url.searchParams.get("host"))); return;
   }
+  if (request.method === "GET" && url.pathname === "/api/companion/artwork") {
+    const host=url.searchParams.get("host"), id=url.searchParams.get("id");
+    const status=companion.status(host);
+    if (!host || !validId(id) || status.state!=="fresh" || status.artworkId!==id) { sendJson(response,404,{error:"Current artwork unavailable"}); return; }
+    const session=currentSession(status.snapshot);
+    try {
+      const jpeg=companion.jpeg(host,id);
+      const image=jpeg ? {bytes:jpeg,contentType:"image/jpeg"} : session?.package==="com.plexapp.android" && config.plexUrl && config.plexToken && !config.plexMock ? await fetchCurrentPlexArtwork(config.plexUrl,config.plexToken,host,session) : undefined;
+      if (!image || companion.status(host).artworkId!==id) { sendJson(response,404,{error:"Current artwork unavailable"}); return; }
+      response.writeHead(200,{"Content-Type":image.contentType,"Content-Length":image.bytes.length,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"});
+      response.end(image.bytes);
+    } catch { sendJson(response,502,{error:"Current artwork unavailable"}); }
+    return;
+  }
   if (await handleGoogleTv(request, response, url, resolvePlexLink)) return;
   if (request.method === "GET" && url.pathname === "/api/health") {
-    sendJson(response, 200, {ok: true, product: "MediaThing Gateway", version: "0.8.0-dev.3", plexConfigured: plex.configured, plexMock: config.plexMock});
+    sendJson(response, 200, {ok: true, product: "MediaThing Gateway", version: "0.8.0-dev.7", plexConfigured: plex.configured, plexMock: config.plexMock});
     return;
   }
   if (request.method === "GET" && url.pathname === "/api/plex/continue-watching") {
@@ -110,7 +125,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => 
   setTimeout(() => process.exit(0), 3000).unref();
 });
 server.listen(config.port, config.host, () => {
-  console.log(`MediaThing Gateway 0.8.0-dev.3 listening on http://${config.host}:${config.port}`);
+  console.log(`MediaThing Gateway 0.8.0-dev.7 listening on http://${config.host}:${config.port}`);
   if (builtUi) console.log("Serving compiled MediaThing UI (no Vite development server).");
   if (access.lan) console.log("Authenticated private LAN API; bounded thumbnails enabled, static UI disabled.");
   console.log(plex.configured ? config.plexMock ? "Plex adapter configured in MOCK mode." : "Plex adapter configured for a real server." : "Plex adapter is not configured.");

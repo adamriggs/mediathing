@@ -21,6 +21,10 @@ export function launchTvApp(target: TvTarget, id: AppId) {
   const query = new URLSearchParams({host: target.host, id});
   return request<Status>(`app?${query}`, true);
 }
+export function sendTvKey(target: TvTarget, key: "LEFT" | "RIGHT" | "OK" | "BACK") {
+  const query = new URLSearchParams({host: target.host, key});
+  return request<Status>(`key?${query}`, true);
+}
 export function getTvStatus(target: TvTarget) {
   return request<Status>(`status?host=${encodeURIComponent(target.host)}`);
 }
