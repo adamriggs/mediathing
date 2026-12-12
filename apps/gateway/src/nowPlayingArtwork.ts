@@ -20,13 +20,14 @@ export function currentSession(snapshot: unknown) {
 export function plexArtworkId(s: Record<string,unknown>) {
   return hash(JSON.stringify(["plex",s.title,s.displayTitle,s.displaySubtitle,s.artist,s.album,s.durationMs]));
 }
-// The active server session must agree with both the selected TV and the companion's content.
-export function matchPlexArtwork(body: unknown, host: string, s: Record<string,unknown>): string | undefined {
+// Prefer the exact local address; allow an explicitly configured Plex player name
+// only for a unique, strongly corroborated content match when the address differs.
+export function matchPlexArtwork(body: unknown, host: string, s: Record<string,unknown>, playerName?: string): string | undefined {
   if (!obj(body) || !obj(body.MediaContainer) || !Array.isArray(body.MediaContainer.Metadata)) return;
   const title = txt(s.displayTitle ?? s.title), series = txt(s.displaySubtitle ?? s.artist), season = txt(s.album);
   if (!title) return;
   const matches = body.MediaContainer.Metadata.filter((m: unknown): m is Record<string,unknown> => {
-    if (!obj(m) || !obj(m.Player) || typeof m.Player.address !== "string" || m.Player.address.replace(/^::ffff:/, "") !== host || txt(m.title) !== title) return false;
+    if (!obj(m) || !obj(m.Player) || txt(m.title) !== title) return false;
     if (m.type === "episode") {
       if (!series || txt(m.grandparentTitle) !== series) return false;
       if (season && txt(m.parentTitle) && txt(m.parentTitle) !== season) return false;
@@ -34,17 +35,27 @@ export function matchPlexArtwork(body: unknown, host: string, s: Record<string,u
     if (typeof s.durationMs === "number" && typeof m.duration === "number" && Math.abs(s.durationMs-m.duration)>5000) return false;
     return true;
   });
-  if (matches.length !== 1) return;
-  const path = matches[0].thumb;
+  const byAddress = matches.filter(m => obj(m.Player) && typeof m.Player.address === "string" && m.Player.address.replace(/^::ffff:/, "") === host);
+  // Do not relax an ambiguous address match. Name is not an authentication credential.
+  const configuredName = playerName?.trim();
+  const candidates = byAddress.length > 0 ? byAddress : configuredName ? matches.filter(m =>
+    obj(m.Player) && m.Player.title === configuredName &&
+    typeof s.durationMs === "number" && Number.isFinite(s.durationMs) && s.durationMs > 0 &&
+    typeof m.duration === "number" && Number.isFinite(m.duration) && m.duration > 0 &&
+    Math.abs(s.durationMs - m.duration) <= 5000 &&
+    (m.type !== "episode" || !season || txt(m.parentTitle) === season)
+  ) : [];
+  if (candidates.length !== 1) return;
+  const path = candidates[0].thumb;
   return typeof path === "string" && isPlexArtworkPath(path) ? path : undefined;
 }
-export async function fetchCurrentPlexArtwork(base: string, token: string, host: string, s: Record<string,unknown>, request: typeof fetch = fetch) {
+export async function fetchCurrentPlexArtwork(base: string, token: string, host: string, s: Record<string,unknown>, request: typeof fetch = fetch, playerName?: string) {
   const r = await request(`${base.replace(/\/+$/, "")}/status/sessions`, {headers:{Accept:"application/json","X-Plex-Token":token}, redirect:"error",signal:AbortSignal.timeout(4000)});
   if (!r.ok || !r.body) { await r.body?.cancel(); return; }
   // Bound the sessions response without retaining the server's viewing history.
   const reader = r.body.getReader(); const chunks: Uint8Array[]=[]; let n=0;
   try { for (;;) { const {value,done}=await reader.read(); if(done) break; n+=value.byteLength; if(n>512*1024) return; chunks.push(value); } }
   finally { await reader.cancel().catch(()=>{}); reader.releaseLock(); }
-  const path = matchPlexArtwork(JSON.parse(Buffer.concat(chunks,n).toString("utf8")),host,s);
+  const path = matchPlexArtwork(JSON.parse(Buffer.concat(chunks,n).toString("utf8")),host,s,playerName);
   if (path) return fetchLanArtwork(base,token,path,request);
 }

@@ -77,7 +77,7 @@ async function handleRequest(request: http.IncomingMessage, response: http.Serve
     const session=currentSession(status.snapshot);
     try {
       const jpeg=companion.jpeg(host,id);
-      const image=jpeg ? {bytes:jpeg,contentType:"image/jpeg"} : session?.package==="com.plexapp.android" && config.plexUrl && config.plexToken && !config.plexMock ? await fetchCurrentPlexArtwork(config.plexUrl,config.plexToken,host,session) : undefined;
+      const image=jpeg ? {bytes:jpeg,contentType:"image/jpeg"} : session?.package==="com.plexapp.android" && config.plexUrl && config.plexToken && !config.plexMock ? await fetchCurrentPlexArtwork(config.plexUrl,config.plexToken,host,session,fetch,process.env.MEDIATHING_PLEX_PLAYER_NAME) : undefined;
       if (!image || companion.status(host).artworkId!==id) { sendJson(response,404,{error:"Current artwork unavailable"}); return; }
       response.writeHead(200,{"Content-Type":image.contentType,"Content-Length":image.bytes.length,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"});
       response.end(image.bytes);
@@ -86,7 +86,7 @@ async function handleRequest(request: http.IncomingMessage, response: http.Serve
   }
   if (await handleGoogleTv(request, response, url, resolvePlexLink)) return;
   if (request.method === "GET" && url.pathname === "/api/health") {
-    sendJson(response, 200, {ok: true, product: "MediaThing Gateway", version: "0.8.0-dev.7", plexConfigured: plex.configured, plexMock: config.plexMock});
+    sendJson(response, 200, {ok: true, product: "MediaThing Gateway", version: "0.8.0-dev.8", plexConfigured: plex.configured, plexMock: config.plexMock});
     return;
   }
   if (request.method === "GET" && url.pathname === "/api/plex/continue-watching") {
@@ -125,7 +125,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => 
   setTimeout(() => process.exit(0), 3000).unref();
 });
 server.listen(config.port, config.host, () => {
-  console.log(`MediaThing Gateway 0.8.0-dev.7 listening on http://${config.host}:${config.port}`);
+  console.log(`MediaThing Gateway 0.8.0-dev.8 listening on http://${config.host}:${config.port}`);
   if (builtUi) console.log("Serving compiled MediaThing UI (no Vite development server).");
   if (access.lan) console.log("Authenticated private LAN API; bounded thumbnails enabled, static UI disabled.");
   console.log(plex.configured ? config.plexMock ? "Plex adapter configured in MOCK mode." : "Plex adapter configured for a real server." : "Plex adapter is not configured.");

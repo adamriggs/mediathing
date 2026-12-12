@@ -71,3 +71,33 @@ test("separate artwork upload stays authenticated and normal snapshot requests r
     assert.deepEqual(store.jpeg(host,id),image);
   } finally {server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()));}
 });
+
+test("Plex configured name fallback requires unique matching content and duration",()=>{
+  const remote={...episode,Player:{address:"203.0.113.12",title:"Bedroom TV"}};
+  const name="Bedroom TV";
+  assert.equal(matchPlexArtwork(sessions(remote),host,plex,name),episode.thumb);
+  assert.equal(matchPlexArtwork(sessions(remote),host,plex),undefined);
+  assert.equal(matchPlexArtwork(sessions(remote),host,plex,"Other TV"),undefined);
+  assert.equal(matchPlexArtwork(sessions(remote),host,plex,"bedroom tv"),undefined);
+  assert.equal(matchPlexArtwork(sessions({...remote,title:"Other"}),host,plex,name),undefined);
+  assert.equal(matchPlexArtwork(sessions({...remote,grandparentTitle:"Other"}),host,plex,name),undefined);
+  assert.equal(matchPlexArtwork(sessions({...remote,parentTitle:undefined}),host,plex,name),undefined);
+  assert.equal(matchPlexArtwork(sessions({...remote,duration:undefined}),host,plex,name),undefined);
+  assert.equal(matchPlexArtwork(sessions({...remote,duration:130000}),host,plex,name),undefined);
+  assert.equal(matchPlexArtwork(sessions(remote),host,{...plex,durationMs:undefined},name),undefined);
+  assert.equal(matchPlexArtwork(sessions(remote,remote),host,plex,name),undefined);
+  assert.equal(matchPlexArtwork(sessions({...remote,thumb:"https://example.com/image"}),host,plex,name),undefined);
+  assert.equal(matchPlexArtwork(sessions(episode,{...remote,thumb:"/library/metadata/999/thumb"}),host,plex,name),episode.thumb);
+  assert.equal(matchPlexArtwork(sessions(episode,episode,remote),host,plex,name),undefined);
+});
+test("Plex fetch passes configured player name through to artwork matching",async()=>{
+  const remote={...episode,Player:{address:"203.0.113.12",title:"Bedroom TV"}};
+  const calls:string[]=[];
+  const request:typeof fetch=async(input)=>{
+    calls.push(String(input));
+    return calls.length===1 ? Response.json(sessions(remote)) : new Response(new Uint8Array(image),{headers:{"Content-Type":"image/jpeg"}});
+  };
+  const result=await fetchCurrentPlexArtwork("http://192.168.0.5:32400",token,host,plex,request,"Bedroom TV");
+  assert.deepEqual(result?.bytes,image);
+  assert.equal(new URL(calls[1]).searchParams.get("url"),episode.thumb);
+});
