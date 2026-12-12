@@ -2,6 +2,7 @@ import http from "node:http";
 import { URL } from "node:url";
 import { PlexSourceAdapter } from "@mediathing/source-plex";
 import { loadGatewayConfig } from "./config.js";
+import { createCompanionStore, handleCompanionUpload } from "./companionSnapshots.js";
 import { createGatewayAccess } from "./gatewayAccess.js";
 import { fetchLanArtwork, isPlexArtworkPath } from "./lanArtwork.js";
 import { createBuiltUi } from "./builtUi.js";
@@ -12,6 +13,7 @@ import { buildPlexLink, plexRatingKey, type PlexLaunchAction } from "../../../pa
 const config = loadGatewayConfig();
 const serveUi = process.env.MEDIATHING_SERVE_UI === "1";
 const access = createGatewayAccess(config.host, process.env.MEDIATHING_GATEWAY_TOKEN, serveUi);
+const companion = createCompanionStore(process.env.MEDIATHING_COMPANION_HOST, process.env.MEDIATHING_COMPANION_TOKEN, undefined, process.env.MEDIATHING_GATEWAY_TOKEN);
 const builtUi = serveUi ? await createBuiltUi() : undefined;
 const plex = new PlexSourceAdapter({
   baseUrl: config.plexUrl, token: config.plexToken, mock: config.plexMock,
@@ -55,15 +57,21 @@ function sendError(response: http.ServerResponse, statusCode: number, error: unk
 async function handleRequest(request: http.IncomingMessage, response: http.ServerResponse): Promise<void> {
   if (!request.url) { sendJson(response, 400, {error: "Missing request URL"}); return; }
   const url = new URL(request.url, `http://${request.headers.host ?? `${config.host}:${config.port}`}`);
+  if (url.pathname === "/api/companion/snapshot") {
+    await handleCompanionUpload(request, response, companion); return;
+  }
   if (!access.authorized(request.headers.authorization)) {
     sendJson(response, 401, {error: "MediaThing gateway authentication required"}); return;
   }
   if (!access.allows(url.pathname, request.method)) {
     sendJson(response, 404, {error: "Route not available in LAN mode"}); return;
   }
+  if (request.method === "GET" && url.pathname === "/api/companion/status") {
+    sendJson(response, 200, companion.status(url.searchParams.get("host"))); return;
+  }
   if (await handleGoogleTv(request, response, url, resolvePlexLink)) return;
   if (request.method === "GET" && url.pathname === "/api/health") {
-    sendJson(response, 200, {ok: true, product: "MediaThing Gateway", version: "0.8.0-dev.2", plexConfigured: plex.configured, plexMock: config.plexMock});
+    sendJson(response, 200, {ok: true, product: "MediaThing Gateway", version: "0.8.0-dev.3", plexConfigured: plex.configured, plexMock: config.plexMock});
     return;
   }
   if (request.method === "GET" && url.pathname === "/api/plex/continue-watching") {
@@ -102,7 +110,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => 
   setTimeout(() => process.exit(0), 3000).unref();
 });
 server.listen(config.port, config.host, () => {
-  console.log(`MediaThing Gateway 0.8.0-dev.2 listening on http://${config.host}:${config.port}`);
+  console.log(`MediaThing Gateway 0.8.0-dev.3 listening on http://${config.host}:${config.port}`);
   if (builtUi) console.log("Serving compiled MediaThing UI (no Vite development server).");
   if (access.lan) console.log("Authenticated private LAN API; bounded thumbnails enabled, static UI disabled.");
   console.log(plex.configured ? config.plexMock ? "Plex adapter configured in MOCK mode." : "Plex adapter configured for a real server." : "Plex adapter is not configured.");
